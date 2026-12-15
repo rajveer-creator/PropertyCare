@@ -1,0 +1,24 @@
+name = "propertycare-api"
+main = "src/worker.js"
+compatibility_date = "2025-09-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+NODE_ENV = "production"
+CORS_ORIGIN = "http://localhost:5173"
+TRUST_PROXY = "1"
+COOKIE_SAME_SITE = "lax"
+COOKIE_NAME = "pc_token"
+CSRF_COOKIE_NAME = "pc_csrf"
+JWT_EXPIRES_IN = "7d"
+LOG_LEVEL = "info"
+RATE_LIMIT_WINDOW_MS = "900000"
+RATE_LIMIT_AUTH_MAX = "30"
+RATE_LIMIT_API_MAX = "300"
+RATE_LIMIT_SENSITIVE_MAX = "60"
+
+# Configure Hyperdrive in Cloudflare dashboard or CLI before deploying:
+# [[hyperdrive]]
+# binding = "HYPERDRIVE"
+# id = "YOUR_HYPERDRIVE_ID"
+# localConnectionString = "postgresql://postgres:YOUR_POSTGRES_PASSWORD@localhost:5432/propertycare_db?schema=public"

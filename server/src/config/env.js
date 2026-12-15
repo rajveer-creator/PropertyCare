@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { isWorkerRuntime, runtimeStorage } from './runtimeContext.js';
 
 const ALLOWED_NODE_ENVS = new Set(['development', 'test', 'production']);
 const ALLOWED_SAME_SITE = new Set(['lax', 'strict', 'none']);
@@ -189,4 +190,26 @@ export function validateEnv(rawEnv = process.env) {
   };
 }
 
-export const env = validateEnv();
+const nodeEnvConfig = isWorkerRuntime() ? null : validateEnv();
+
+function getActiveEnv() {
+  const scoped = runtimeStorage.getStore()?.env;
+  if (scoped) return scoped;
+  if (nodeEnvConfig) return nodeEnvConfig;
+  throw new Error('Environment configuration has not been initialized for this request');
+}
+
+export const env = new Proxy(
+  {},
+  {
+    get(_target, prop) {
+      return getActiveEnv()[prop];
+    },
+    ownKeys() {
+      return Reflect.ownKeys(getActiveEnv());
+    },
+    getOwnPropertyDescriptor(_target, prop) {
+      return Reflect.getOwnPropertyDescriptor(getActiveEnv(), prop);
+    },
+  }
+);

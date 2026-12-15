@@ -9,6 +9,7 @@
     "start": "node src/server.js",
     "prisma:generate": "prisma generate",
     "seed:manager": "node src/scripts/seedManager.js",
+    "seed:demo": "node src/scripts/seedDemo.js",
     "backfill:orgs": "node src/scripts/backfillOrganizations.js",
     "verify:orgs": "node src/scripts/verifyOrganizations.js",
     "test": "node --test tests/auth.test.js tests/manager.test.js tests/tenant.test.js tests/workflow.test.js tests/e2e.test.js tests/isolation.test.js tests/security.test.js tests/pagination.test.js tests/concurrency.test.js tests/logging.test.js"
@@ -28,7 +29,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "prisma": "^7.10.1"
+    "prisma": "^7.10.1",
+    "wrangler": "^4.173.1"
   },
   "overrides": {
     "effect": "^3.22.1"

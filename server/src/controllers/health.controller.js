@@ -5,11 +5,14 @@ import { checkDatabaseConnection } from '../config/prisma.js';
  * Liveness endpoint indicating the API process is running.
  */
 export function getHealth(_req, res) {
+  const uptimeSeconds =
+    typeof process?.uptime === 'function' ? Math.floor(process.uptime()) : 0;
+
   return res.status(200).json({
     status: 'ok',
     service: 'propertycare-api',
     version: 'v1',
-    uptimeSeconds: Math.floor(process.uptime()),
+    uptimeSeconds,
     timestamp: new Date().toISOString(),
   });
 }

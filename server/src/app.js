@@ -3,6 +3,7 @@ import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import { env } from './config/env.js';
+import { isWorkerRuntime } from './config/runtimeContext.js';
 import { requireCsrfProtection } from './middleware/csrf.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import {
@@ -14,7 +15,9 @@ import apiV1Routes from './routes/index.js';
 const app = express();
 
 // Trust proxy configuration (environment-controlled, never blindly true)
-app.set('trust proxy', env.trustProxy);
+if (!isWorkerRuntime()) {
+  app.set('trust proxy', env.trustProxy);
+}
 
 // Request ID & HTTP request logging
 app.use(requestIdMiddleware);

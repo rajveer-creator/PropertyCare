@@ -23,12 +23,24 @@ export function requestIdMiddleware(req, res, next) {
  * Logs completed HTTP requests with method, query-stripped path, status, duration, and requestId.
  * Never logs Authorization headers, Cookie headers, CSRF tokens, or request bodies.
  */
+function getElapsedMs(startMark) {
+  if (typeof process?.hrtime?.bigint === 'function' && typeof startMark === 'bigint') {
+    return Math.round((Number(process.hrtime.bigint() - startMark) / 1e6) * 100) / 100;
+  }
+  const now = typeof performance?.now === 'function' ? performance.now() : Date.now();
+  return Math.round((now - Number(startMark)) * 100) / 100;
+}
+
 export function httpRequestLogger(req, res, next) {
-  const startNs = process.hrtime.bigint();
+  const startMark =
+    typeof process?.hrtime?.bigint === 'function'
+      ? process.hrtime.bigint()
+      : typeof performance?.now === 'function'
+        ? performance.now()
+        : Date.now();
 
   res.on('finish', () => {
-    const durationMs =
-      Math.round((Number(process.hrtime.bigint() - startNs) / 1e6) * 100) / 100;
+    const durationMs = getElapsedMs(startMark);
     const rawPath = req.originalUrl ? req.originalUrl.split('?')[0] : req.path;
 
     logger.info('http_request', {

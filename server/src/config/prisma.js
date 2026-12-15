@@ -1,28 +1,66 @@
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 import { env } from './env.js';
+import { isWorkerRuntime, runtimeStorage } from './runtimeContext.js';
 
 const globalForPrisma = globalThis;
 
-function createPrismaClient() {
+function buildPrismaClient(connectionString, nodeEnv) {
   const adapter = new PrismaPg({
-    connectionString: env.databaseUrl,
+    connectionString,
   });
 
   return new PrismaClient({
     adapter,
-    log: env.nodeEnv === 'development' ? ['warn', 'error'] : ['error'],
+    log: nodeEnv === 'development' ? ['warn', 'error'] : ['error'],
   });
 }
 
 /**
- * Singleton PrismaClient instance configured with PostgreSQL driver adapter.
+ * Creates an isolated per-request PrismaClient for Cloudflare Workers + Hyperdrive.
  */
-export const prisma = globalForPrisma.__propertycarePrisma || createPrismaClient();
-
-if (env.nodeEnv !== 'production') {
-  globalForPrisma.__propertycarePrisma = prisma;
+export function createRequestPrismaClient(
+  connectionString,
+  nodeEnv = 'production'
+) {
+  return buildPrismaClient(connectionString, nodeEnv);
 }
+
+function getNodePrisma() {
+  if (!globalForPrisma.__propertycarePrisma) {
+    globalForPrisma.__propertycarePrisma = buildPrismaClient(
+      env.databaseUrl,
+      env.nodeEnv
+    );
+  }
+  return globalForPrisma.__propertycarePrisma;
+}
+
+if (!isWorkerRuntime() && env.nodeEnv !== 'production') {
+  getNodePrisma();
+}
+
+/**
+ * Resolves the request-scoped PrismaClient inside Cloudflare Workers,
+ * or the shared Node.js singleton in local/traditional Node.js environments.
+ */
+export const prisma = new Proxy(
+  {},
+  {
+    get(_target, prop) {
+      const client = isWorkerRuntime()
+        ? runtimeStorage.getStore()?.prisma
+        : getNodePrisma();
+      if (!client) {
+        throw new Error(
+          'PrismaClient is not initialized in the current request context'
+        );
+      }
+      const value = client[prop];
+      return typeof value === 'function' ? value.bind(client) : value;
+    },
+  }
+);
 
 /**
  * Verifies PostgreSQL connectivity without exposing connection credentials.

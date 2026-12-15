@@ -3,6 +3,7 @@ node_modules
 # Keep environment variables out of version control
 .env
 .env.*
+.dev.vars
 !.env.example
 
 # Database backups (preserve Prisma migrations)
@@ -21,3 +22,4 @@ backups/
 *.crt
 
 /generated/prisma
+.wrangler/
