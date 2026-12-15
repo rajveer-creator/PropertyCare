@@ -1,0 +1,184 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  PROPERTY_MANAGER
+  TENANT
+  WORKER
+}
+
+enum ComplaintStatus {
+  PENDING
+  ASSIGNED
+  IN_PROGRESS
+  RESOLVED
+  CANCELLED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum TaskStatus {
+  ASSIGNED
+  IN_PROGRESS
+  COMPLETED
+}
+
+model Organization {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @db.VarChar(150)
+  slug      String   @unique @db.VarChar(100)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users      User[]
+  properties Property[]
+  complaints Complaint[]
+  tasks      Task[]
+
+  @@map("organizations")
+}
+
+model User {
+  id             String        @id @default(uuid()) @db.Uuid
+  name           String        @db.VarChar(120)
+  email          String        @unique @db.VarChar(255)
+  password       String        @db.VarChar(255)
+  phone          String?       @db.VarChar(30)
+  role           UserRole      @default(TENANT)
+  organizationId String?       @db.Uuid
+  tokenVersion   Int           @default(0)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  organization      Organization?    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  managedProperties Property[]       @relation("PropertyManager")
+  memberships       PropertyMember[]
+  complaintsCreated Complaint[]      @relation("ComplaintCreator")
+  tasksAssignedBy   Task[]           @relation("TaskAssigner")
+  tasksAssignedTo   Task[]           @relation("TaskAssignee")
+  feedbacks         Feedback[]
+
+  @@index([role])
+  @@index([organizationId])
+  @@index([organizationId, role])
+  @@map("users")
+}
+
+model Property {
+  id             String   @id @default(uuid()) @db.Uuid
+  name           String   @db.VarChar(150)
+  address        String   @db.VarChar(300)
+  description    String?  @db.Text
+  managerId      String   @db.Uuid
+  organizationId String   @db.Uuid
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  manager      User             @relation("PropertyManager", fields: [managerId], references: [id], onDelete: Restrict)
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  members      PropertyMember[]
+  complaints   Complaint[]
+
+  @@index([managerId])
+  @@index([organizationId])
+  @@index([organizationId, managerId])
+  @@map("properties")
+}
+
+model PropertyMember {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  propertyId String   @db.Uuid
+  createdAt  DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, propertyId])
+  @@index([propertyId])
+  @@index([userId])
+  @@map("property_members")
+}
+
+model Complaint {
+  id              String          @id @default(uuid()) @db.Uuid
+  complaintNumber String          @unique @db.VarChar(32)
+  title           String          @db.VarChar(200)
+  description     String          @db.Text
+  category        String          @db.VarChar(80)
+  priority        Priority        @default(MEDIUM)
+  status          ComplaintStatus @default(PENDING)
+  imageUrl        String?         @db.VarChar(500)
+  propertyId      String          @db.Uuid
+  createdById     String          @db.Uuid
+  organizationId  String          @db.Uuid
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  resolvedAt      DateTime?
+
+  property     Property      @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  createdBy    User          @relation("ComplaintCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  task         Task?
+  feedback     Feedback?
+
+  @@index([propertyId, status])
+  @@index([createdById])
+  @@index([status, priority])
+  @@index([createdAt])
+  @@index([organizationId])
+  @@index([organizationId, status])
+  @@map("complaints")
+}
+
+model Task {
+  id             String     @id @default(uuid()) @db.Uuid
+  complaintId    String     @unique @db.Uuid
+  assignedById   String     @db.Uuid
+  assignedToId   String     @db.Uuid
+  organizationId String     @db.Uuid
+  dueDate        DateTime?
+  status         TaskStatus @default(ASSIGNED)
+  notes          String?    @db.Text
+  completedAt    DateTime?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  complaint    Complaint     @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  assignedBy   User          @relation("TaskAssigner", fields: [assignedById], references: [id], onDelete: Restrict)
+  assignedTo   User          @relation("TaskAssignee", fields: [assignedToId], references: [id], onDelete: Restrict)
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@index([assignedToId, status])
+  @@index([assignedById])
+  @@index([status, dueDate])
+  @@index([organizationId])
+  @@index([organizationId, status])
+  @@map("tasks")
+}
+
+model Feedback {
+  id          String   @id @default(uuid()) @db.Uuid
+  complaintId String   @unique @db.Uuid
+  userId      String   @db.Uuid
+  rating      Int
+  comment     String?  @db.Text
+  createdAt   DateTime @default(now())
+
+  complaint Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([rating])
+  @@map("feedbacks")
+}
